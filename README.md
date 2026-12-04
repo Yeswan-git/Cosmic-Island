@@ -36,24 +36,24 @@ A native Rust `libcosmic` top-panel applet for **Pop!_OS COSMIC** modeled after 
 
 <!-- /coderabbit-ai-generated:v1 -->
 
-## Features (v1.1.2)
+## Features (v2.1.1)
 
 - **In-Popup Preferences & `cosmic-config` Persistence**:
   - Dedicated Settings gear icon (`preferences-system-symbolic`) in the popup header
   - Follow COSMIC System Theme or customize Accent, Background/Pill, Text/Foreground, and Frosted Glass Opacity live with curated presets, validated hex inputs, and Reset to Defaults
   - Toggle individual Panel Pill Indicators and Popup Modules on or off with automatic background subscription gating and no empty-state trap
-
 - **Idle 24-Hour Panel Pill**: Displays only Day, Date, and 24-hour Time (`Sun, Nov 29  14:26`) at rest, sleeping until the next exact minute boundary.
-- **Dynamic Side Indicators**: Compact tinted pills appear automatically when active for:
+- **Dynamic Side Indicators (Idle & Active Pill)**: Compact tinted pills appear automatically when active for:
+  - Today's scheduled Calendar events & reminders (colored dot + bell/calendar icon + event/reminder name + upcoming time, plus `+N` count)
   - Live MPRIS media playback (album artwork + animated 3-bar equalizer + track ticker)
   - Active countdown timer, lap stopwatch, and ringing 24-hour alarms
   - Battery charging percentage via UPower D-Bus
   - Wi-Fi Hotspot (AP mode) indicator via NetworkManager D-Bus
 - **Frosted Glass Control Popup**:
-  - Full interactive monthly Calendar with today highlight & quick Hotspot toggle
+  - Interactive Google-Calendar-style monthly Calendar with colored event dots, selected-day agenda, inline Reminder/Event composer (`events.json` + `notify-send`), and Today jump
   - Popup-gated System Monitor with **CPU & RAM progress bars** and live RX/TX throughput
   - MPRIS2 Media Player with live cover art and Previous / Play-Pause / Next controls
-  - Tabbed **Clock Suite**: Countdown Timer, 100ms Lap Stopwatch, and persistent 24-hour Alarms (`alarms.json` + `notify-send`)
+  - Redesigned **Time Tools**: Full-width segmented switcher, recessed hero display wells, Countdown Timer with live progress bar & quick presets, 100ms Lap Stopwatch with delta splits, and 24-hour Alarm stepper dial with native switches (`alarms.json` + `notify-send`)
   - Local JSON Quick Notes & Reminders (`notes.json`)
 
 ## Build Dependencies (Pop!_OS / Ubuntu)

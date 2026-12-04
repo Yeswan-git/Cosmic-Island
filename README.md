@@ -18,24 +18,6 @@ A native Rust `libcosmic` top-panel applet for **Pop!_OS COSMIC** modeled after 
 
 ![Cosmic Island logo](assets/logo.webp)
 
-## Screenshots
-
-<!-- /coderabbit-ai-generated:v1 -->
-
-### Desktop
-
-![COSMIC Dynamic Island on the desktop](assets/screenshots/desktop.png)
-
-### Control popup
-
-![Calendar, system monitor, media controls, timer, and notes](assets/screenshots/control-popup.png)
-
-### Panel indicator
-
-![Panel indicator showing media playback and the clock](assets/screenshots/panel-indicator.png)
-
-<!-- /coderabbit-ai-generated:v1 -->
-
 ## Features (v2.1.1)
 
 - **In-Popup Preferences & `cosmic-config` Persistence**:
@@ -56,7 +38,11 @@ A native Rust `libcosmic` top-panel applet for **Pop!_OS COSMIC** modeled after 
   - Redesigned **Time Tools**: Full-width segmented switcher, recessed hero display wells, Countdown Timer with live progress bar & quick presets, 100ms Lap Stopwatch with delta splits, and 24-hour Alarm stepper dial with native switches (`alarms.json` + `notify-send`)
   - Local JSON Quick Notes & Reminders (`notes.json`)
 
-## Build Dependencies (Pop!_OS / Ubuntu)
+## Installation
+
+Build and install locally in COSMIC DE: compile the native release binary with Cargo, register the .desktop applet entry, and enable it inside COSMIC Panel Settings.
+
+### 1. Install the Rust toolchain and COSMIC build dependencies
 
 ```bash
 sudo apt update && sudo apt install -y \
@@ -64,26 +50,61 @@ sudo apt update && sudo apt install -y \
   libxkbcommon-dev libwayland-dev libdbus-1-dev \
   libudev-dev libfontconfig1-dev libfreetype-dev \
   libexpat1-dev
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+source "$HOME/.cargo/env"
 ```
 
-## Build & Install Locally
+### 2. Clone and compile the release binary
 
 ```bash
 git clone https://github.com/Yeswan-git/Cosmic-Island.git
 cd Cosmic-Island
 cargo build --release
-install -Dm755 target/release/cosmic-applet-island ~/.local/bin/cosmic-applet-island
-sudo install -Dm755 target/release/cosmic-applet-island /usr/local/bin/cosmic-applet-island
+```
+
+### 3. Install the binary and .desktop registration file
+
+```bash
+mkdir -p ~/.local/bin ~/.local/share/applications
+install -Dm755 target/release/cosmic-applet-island \
+  ~/.local/bin/cosmic-applet-island
+sudo install -Dm755 target/release/cosmic-applet-island \
+  /usr/local/bin/cosmic-applet-island
 install -Dm644 data/com.system76.CosmicAppletIsland.desktop \
   ~/.local/share/applications/com.system76.CosmicAppletIsland.desktop
 install -Dm644 assets/icons/hicolor/512x512/apps/com.system76.CosmicAppletIsland.png \
   ~/.local/share/icons/hicolor/512x512/apps/com.system76.CosmicAppletIsland.png
 update-desktop-database ~/.local/share/applications
+```
+
+### 4. Add the applet in Panel Settings and restart cosmic-panel
+
+Open **COSMIC Settings -> Desktop -> Panel -> Configure Panel Applets -> Center -> Add Applet** and select **COSMIC Dynamic Island**, then reload the panel:
+
+```bash
+cosmic-settings panel &
 pkill -x cosmic-applet-island || true
 pkill -x cosmic-panel || systemctl --user restart cosmic-panel.service
 ```
 
-Then open **COSMIC Settings -> Desktop -> Panel -> Configure Panel Applets -> Center -> Add Applet** and select **COSMIC Dynamic Island**.
+### Troubleshooting
+
+If the applet does not appear in COSMIC Panel Settings or exits during startup, inspect the logs:
+
+Stream live cosmic-panel journal logs:
+```bash
+journalctl --user -u cosmic-panel -f --no-pager
+```
+
+Filter all session logs for the applet:
+```bash
+journalctl --user --since "10 minutes ago" | grep -iE "cosmic-applet-island|cosmic-panel|mpris|upower"
+```
+
+Run the binary standalone with verbose Rust tracing:
+```bash
+RUST_LOG=debug,cosmic_applet_island=trace,zbus=info cosmic-applet-island
+```
 
 ## License
 
@@ -103,7 +124,6 @@ sudo rm -f /usr/local/bin/cosmic-applet-island
 
 # Remove the desktop entry and icon
 rm -f ~/.local/share/applications/com.system76.CosmicAppletIsland.desktop
-rm -rf ~/.local/share/cosmic/com.system76.CosmicAppletIsland
 rm -f ~/.local/share/icons/hicolor/512x512/apps/com.system76.CosmicAppletIsland.png
 update-desktop-database ~/.local/share/applications
 
@@ -111,9 +131,10 @@ update-desktop-database ~/.local/share/applications
 pkill -x cosmic-panel || systemctl --user restart cosmic-panel.service
 ```
 
-Optional — also delete its saved settings, notes and alarms:
+Optional - also delete its saved settings, notes and alarms:
 
 ```bash
 rm -rf ~/.config/cosmic/com.system76.CosmicAppletIsland
+rm -rf ~/.local/share/cosmic/com.system76.CosmicAppletIsland
 rm -rf ~/.local/share/cosmic-applet-island
 ```

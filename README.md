@@ -1,5 +1,4 @@
 # COSMIC Dynamic Island (`Cosmic-Island`)
-![Cosmic Island icon](assets/icon.svg)
 
 A native Rust `libcosmic` top-panel applet for **Pop!_OS COSMIC** modeled after an iPhone Dynamic Island.
 
@@ -17,7 +16,33 @@ A native Rust `libcosmic` top-panel applet for **Pop!_OS COSMIC** modeled after 
 
 <!-- coderabbit-ai-generated-section:v1:1f0bdbe4443f22dc550fb82e439cf070c8dbd65c9a4060dec801cda5c75ef1da -->
 
+![Cosmic Island icon](assets/icon.svg)
 
+## Demo
+
+### Idle panel pill
+
+![Idle panel pill showing day, date and time](assets/screenshots/demo-idle-pill.png)
+
+### Control popup
+
+![Control popup with calendar, media player, time tools, system monitor and quick notes](assets/screenshots/demo-control-popup.png)
+
+### Calendar reminders
+
+![Calendar day agenda with a reminder, shown with the reminder pill on the panel](assets/screenshots/demo-calendar-reminder.png)
+
+### Running timer
+
+![Countdown timer running, with the live timer pill on the panel](assets/screenshots/demo-timer-running.png)
+
+### Media playing
+
+![Media playing with the MPRIS pill, timer pill and reminder pill side by side](assets/screenshots/demo-media-playing.png)
+
+### Preferences
+
+![Preferences with live custom colours, frosted glass opacity and module toggles](assets/screenshots/demo-preferences.png)
 
 ## Features (v2.1.1)
 

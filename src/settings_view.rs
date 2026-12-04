@@ -135,6 +135,11 @@ pub fn view_settings<'a>(
                 Message::ConfigTogglePillTimer,
             ),
             toggle_row(
+                "Today's Calendar Reminders",
+                config.show_pill_reminders,
+                Message::ConfigTogglePillReminders,
+            ),
+            toggle_row(
                 "Battery / Charging",
                 config.show_pill_battery,
                 Message::ConfigTogglePillBattery,

@@ -602,10 +602,162 @@ pub fn alarm_ring_chip_class() -> theme::Container<'static> {
         border: Border {
             color: Color::from_rgba(0.96, 0.25, 0.37, 0.42),
             width: 0.75,
-            radius: 999.0.into(),
+            radius: 12.0.into(),
         },
         shadow: Shadow::default(),
         icon_color: Some(Color::from_rgb(1.0, 0.80, 0.82)),
+        snap: true,
+    })
+}
+
+pub fn clock_tab_bar_class() -> theme::Container<'static> {
+    theme::Container::custom(|theme: &Theme| {
+        let (bg, border) = if theme.cosmic().is_dark {
+            (
+                Color::from_rgba(0.0, 0.0, 0.0, 0.26),
+                Color::from_rgba(1.0, 1.0, 1.0, 0.10),
+            )
+        } else {
+            (
+                Color::from_rgba(0.06, 0.09, 0.15, 0.06),
+                Color::from_rgba(0.06, 0.09, 0.15, 0.10),
+            )
+        };
+        container::Style {
+            text_color: None,
+            background: Some(Background::Color(bg)),
+            border: Border {
+                color: border,
+                width: 1.0,
+                radius: 12.0.into(),
+            },
+            shadow: Shadow::default(),
+            icon_color: None,
+            snap: true,
+        }
+    })
+}
+
+pub fn clock_well_class(palette: ThemePalette) -> theme::Container<'static> {
+    theme::Container::custom(move |theme: &Theme| {
+        let (bg, border) = if palette.use_custom {
+            (
+                Color::from_rgba(0.0, 0.0, 0.0, 0.24),
+                Color::from_rgba(
+                    palette.foreground.r,
+                    palette.foreground.g,
+                    palette.foreground.b,
+                    0.10,
+                ),
+            )
+        } else if theme.cosmic().is_dark {
+            (
+                Color::from_rgba(0.0, 0.0, 0.0, 0.22),
+                Color::from_rgba(1.0, 1.0, 1.0, 0.09),
+            )
+        } else {
+            (
+                Color::from_rgba(0.06, 0.09, 0.15, 0.05),
+                Color::from_rgba(0.06, 0.09, 0.15, 0.09),
+            )
+        };
+        container::Style {
+            text_color: if palette.use_custom {
+                Some(palette.foreground)
+            } else {
+                None
+            },
+            background: Some(Background::Color(bg)),
+            border: Border {
+                color: border,
+                width: 1.0,
+                radius: 12.0.into(),
+            },
+            shadow: Shadow::default(),
+            icon_color: None,
+            snap: true,
+        }
+    })
+}
+
+pub fn clock_row_class(palette: ThemePalette) -> theme::Container<'static> {
+    theme::Container::custom(move |theme: &Theme| {
+        let (bg, border) = if palette.use_custom {
+            (
+                Color::from_rgba(
+                    palette.foreground.r,
+                    palette.foreground.g,
+                    palette.foreground.b,
+                    0.05,
+                ),
+                Color::from_rgba(
+                    palette.foreground.r,
+                    palette.foreground.g,
+                    palette.foreground.b,
+                    0.08,
+                ),
+            )
+        } else if theme.cosmic().is_dark {
+            (
+                Color::from_rgba(1.0, 1.0, 1.0, 0.04),
+                Color::from_rgba(1.0, 1.0, 1.0, 0.07),
+            )
+        } else {
+            (
+                Color::from_rgba(0.06, 0.09, 0.15, 0.04),
+                Color::from_rgba(0.06, 0.09, 0.15, 0.07),
+            )
+        };
+        container::Style {
+            text_color: if palette.use_custom {
+                Some(palette.foreground)
+            } else {
+                None
+            },
+            background: Some(Background::Color(bg)),
+            border: Border {
+                color: border,
+                width: 1.0,
+                radius: 10.0.into(),
+            },
+            shadow: Shadow::default(),
+            icon_color: None,
+            snap: true,
+        }
+    })
+}
+
+pub fn calendar_dot_class(color: Color) -> theme::Container<'static> {
+    theme::Container::custom(move |_theme: &Theme| container::Style {
+        text_color: None,
+        background: Some(Background::Color(color)),
+        border: Border {
+            color: Color::TRANSPARENT,
+            width: 0.0,
+            radius: 999.0.into(),
+        },
+        shadow: Shadow::default(),
+        icon_color: None,
+        snap: true,
+    })
+}
+
+pub fn reminder_chip_class(color: Color) -> theme::Container<'static> {
+    theme::Container::custom(move |_theme: &Theme| container::Style {
+        text_color: Some(color),
+        background: Some(Background::Color(Color::from_rgba(
+            color.r,
+            color.g,
+            color.b,
+            0.20,
+        ))),
+        border: Border {
+            color: Color::from_rgba(color.r, color.g, color.b, 0.45),
+            width: 0.75,
+            radius: 999.0.into(),
+        },
+        shadow: Shadow::default(),
+        icon_color: Some(color),
         snap: true,
     })
 }

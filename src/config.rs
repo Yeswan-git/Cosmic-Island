@@ -76,6 +76,7 @@ pub struct IslandConfig {
     pub show_pill_clock: bool,
     pub show_pill_media: bool,
     pub show_pill_timer: bool,
+    pub show_pill_reminders: bool,
     pub show_pill_battery: bool,
     pub show_mod_calendar: bool,
     pub show_mod_media: bool,
@@ -95,6 +96,7 @@ impl Default for IslandConfig {
             show_pill_clock: true,
             show_pill_media: true,
             show_pill_timer: true,
+            show_pill_reminders: true,
             show_pill_battery: true,
             show_mod_calendar: true,
             show_mod_media: true,
@@ -187,7 +189,10 @@ impl IslandConfig {
     }
 
     pub fn clock_enabled(&self) -> bool {
-        self.show_pill_clock || self.show_mod_calendar || self.show_mod_clock_tools
+        self.show_pill_clock
+            || self.show_pill_reminders
+            || self.show_mod_calendar
+            || self.show_mod_clock_tools
     }
 
     pub fn timer_tools_enabled(&self) -> bool {

@@ -53,7 +53,7 @@ impl CountdownTimer {
     pub fn adjust_seconds(&mut self, delta: i64) {
         let next = (self.remaining_secs as i64 + delta).clamp(60, 7200) as u64;
         self.remaining_secs = next;
-        if !self.started {
+        if !self.started || next > self.initial_secs {
             self.initial_secs = next;
         }
     }
@@ -72,6 +72,25 @@ impl CountdownTimer {
 
     pub fn is_active_indicator(&self) -> bool {
         self.running || (self.started && self.remaining_secs > 0)
+    }
+
+    pub fn progress_fraction(&self) -> f32 {
+        if self.initial_secs == 0 {
+            return 0.0;
+        }
+        (self.remaining_secs as f32 / self.initial_secs as f32).clamp(0.0, 1.0)
+    }
+
+    pub fn status_label(&self) -> &'static str {
+        if self.running {
+            "Running"
+        } else if self.remaining_secs == 0 {
+            "Completed"
+        } else if self.remaining_secs < self.initial_secs {
+            "Paused"
+        } else {
+            "Ready"
+        }
     }
 
     pub fn formatted_remaining(&self) -> String {
@@ -117,6 +136,16 @@ impl Stopwatch {
 
     pub fn is_active_indicator(&self) -> bool {
         self.running || self.elapsed_tenths > 0
+    }
+
+    pub fn status_label(&self) -> &'static str {
+        if self.running {
+            "Running"
+        } else if self.elapsed_tenths > 0 {
+            "Paused"
+        } else {
+            "Ready"
+        }
     }
 
     pub fn formatted_full(&self) -> String {
@@ -180,6 +209,10 @@ impl AlarmStore {
 
     pub fn items(&self) -> &[AlarmItem] {
         &self.items
+    }
+
+    pub fn enabled_count(&self) -> usize {
+        self.items.iter().filter(|a| a.enabled).count()
     }
 
     pub fn ringing(&self) -> Option<&AlarmItem> {

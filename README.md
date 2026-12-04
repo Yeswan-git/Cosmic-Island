@@ -1,4 +1,5 @@
 # COSMIC Dynamic Island (`Cosmic-Island`)
+![Cosmic Island icon](assets/icon.svg)
 
 A native Rust `libcosmic` top-panel applet for **Pop!_OS COSMIC** modeled after an iPhone Dynamic Island.
 
@@ -16,7 +17,7 @@ A native Rust `libcosmic` top-panel applet for **Pop!_OS COSMIC** modeled after 
 
 <!-- coderabbit-ai-generated-section:v1:1f0bdbe4443f22dc550fb82e439cf070c8dbd65c9a4060dec801cda5c75ef1da -->
 
-![Cosmic Island icon](assets/icon.svg)
+
 
 ## Features (v2.1.1)
 

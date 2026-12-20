@@ -1,6 +1,6 @@
 [package]
 name = "cosmic-applet-island"
-version = "2.1.1"
+version = "2.1.3"
 edition = "2021"
 license = "MIT"
 description = "Native COSMIC Dynamic Island panel applet written in Rust with libcosmic"

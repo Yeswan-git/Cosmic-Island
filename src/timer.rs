@@ -58,15 +58,25 @@ impl CountdownTimer {
         }
     }
 
-    pub fn tick(&mut self) {
+    pub fn tick(&mut self) -> bool {
         if !self.running {
-            return;
+            return false;
         }
         if self.remaining_secs > 1 {
             self.remaining_secs -= 1;
+            false
         } else {
             self.remaining_secs = 0;
             self.running = false;
+            true
+        }
+    }
+
+    pub fn format_target_label(&self) -> String {
+        if self.initial_secs < 60 {
+            format!("{} sec", self.initial_secs.max(1))
+        } else {
+            format!("{} min", (self.initial_secs / 60).max(1))
         }
     }
 

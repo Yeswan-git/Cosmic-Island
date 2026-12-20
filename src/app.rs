@@ -22,7 +22,9 @@ use cosmic::widget::{
     button, column, container, icon, image, row, space, text, text_input, toggler, Space,
 };
 use cosmic::{Application, Element};
-use std::time::Duration;
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+use zbus::zvariant::Value;
 
 pub const APP_ID: &str = "com.system76.CosmicAppletIsland";
 
@@ -49,6 +51,7 @@ pub struct IslandApplet {
     alarm_draft_minute: u32,
     notes: NoteStore,
     note_draft: String,
+    eq_origin: Instant,
     eq_phase: f32,
 }
 
@@ -160,6 +163,7 @@ impl Application for IslandApplet {
             alarm_draft_minute: 30,
             notes: NoteStore::load(),
             note_draft: String::new(),
+            eq_origin: Instant::now(),
             eq_phase: 0.0,
         };
         (app, Task::none())
@@ -203,7 +207,7 @@ impl Application for IslandApplet {
             subs.push(dbus_network::subscription().map(Message::NetworkUpdated));
         }
 
-        if self.timer.running && self.config.timer_tools_enabled() {
+        if self.timer.running {
             subs.push(
                 cosmic::iced::time::every(Duration::from_secs(1)).map(|_| Message::TimerTick),
             );
@@ -217,9 +221,7 @@ impl Application for IslandApplet {
         }
 
         if self.config.media_enabled() && self.media.is_playing() {
-            subs.push(
-                cosmic::iced::time::every(Duration::from_millis(50)).map(|_| Message::EqTick),
-            );
+            subs.push(eq_animation_subscription());
         }
 
         if self.popup.is_some() && !self.show_settings && self.config.show_mod_sysmon {
@@ -368,11 +370,14 @@ impl Application for IslandApplet {
             Message::ClockTick => {
                 self.now = Local::now();
                 self.calendar.sync_today(self.now.date_naive());
-                let mut notifications: Vec<(String, String)> = Vec::new();
+                let mut notifications: Vec<(String, String, &'static str, &'static str)> =
+                    Vec::new();
                 if let Some(fired) = self.alarms.check_trigger(self.now.hour(), self.now.minute()) {
                     notifications.push((
                         format!("Alarm · {}", fired.formatted_time()),
                         fired.label,
+                        "alarm",
+                        "alarm-symbolic",
                     ));
                 }
                 if let Some(due) = self.calendar.events.check_due_reminder(
@@ -385,16 +390,15 @@ impl Application for IslandApplet {
                     notifications.push((
                         format!("{} · {}", kind_label, time_label),
                         due.title,
+                        "reminder",
+                        "x-office-calendar-symbolic",
                     ));
                 }
                 if !notifications.is_empty() {
                     return Task::perform(
                         async move {
-                            for (summary, body) in notifications {
-                                let _ = tokio::process::Command::new("notify-send")
-                                    .args(["-a", "COSMIC Dynamic Island", &summary, &body])
-                                    .output()
-                                    .await;
+                            for (summary, body, category, icon_name) in notifications {
+                                send_desktop_notification(summary, body, category, icon_name).await;
                             }
                         },
                         |_| cosmic::Action::App(Message::Noop),
@@ -405,7 +409,12 @@ impl Application for IslandApplet {
                 self.sys_stats = stats;
             }
             Message::MediaUpdated(media) => {
+                let was_playing = self.media.is_playing();
                 self.media = media;
+                if !was_playing && self.media.is_playing() {
+                    self.eq_origin = Instant::now();
+                    self.eq_phase = 0.0;
+                }
             }
             Message::MediaAction(cmd) => {
                 if let Some(bus_name) = self.media.bus_name.clone() {
@@ -477,7 +486,21 @@ impl Application for IslandApplet {
                 self.timer.adjust_seconds(delta);
             }
             Message::TimerTick => {
-                self.timer.tick();
+                if self.timer.tick() {
+                    let target_label = self.timer.format_target_label();
+                    return Task::perform(
+                        async move {
+                            send_desktop_notification(
+                                "Timer Finished".to_string(),
+                                format!("{} countdown complete.", target_label),
+                                "alarm",
+                                "alarm-symbolic",
+                            )
+                            .await;
+                        },
+                        |_| cosmic::Action::App(Message::Noop),
+                    );
+                }
             }
             Message::StopwatchToggle => {
                 self.stopwatch.toggle();
@@ -511,7 +534,7 @@ impl Application for IslandApplet {
                 self.alarms.dismiss();
             }
             Message::EqTick => {
-                self.eq_phase = (self.eq_phase + 0.05) % 628.3185;
+                self.eq_phase = self.eq_origin.elapsed().as_secs_f32() % 628.3185;
             }
             Message::NoteDraftChanged(value) => {
                 self.note_draft = value;
@@ -1170,7 +1193,7 @@ impl IslandApplet {
 
         match self.clock_tab {
             ClockTab::Timer => {
-                let target_mins = (self.timer.initial_secs / 60).max(1);
+                let target_label = self.timer.format_target_label();
                 let fill_pct = (self.timer.progress_fraction() * 100.0).round() as u16;
                 let fill_portion = fill_pct.max(if self.timer.remaining_secs > 0 { 1 } else { 0 });
                 let rem_portion = 100u16.saturating_sub(fill_portion);
@@ -1203,9 +1226,9 @@ impl IslandApplet {
                     column![
                         text(self.timer.formatted_remaining()).size(32),
                         text(format!(
-                            "{} · {} min target",
+                            "{} · {} target",
                             self.timer.status_label(),
-                            target_mins
+                            target_label
                         ))
                         .size(11),
                         progress_track,
@@ -1511,23 +1534,49 @@ impl IslandApplet {
         } else {
             (3.0, 2, 3.0, 9.0, 12.0)
         };
-        let h1 = eq_bar_height(t, 0.90, 0.00, min_h, span_h);
-        let h2 = eq_bar_height(t, 0.72, 0.15, min_h, span_h);
-        let h3 = eq_bar_height(t, 1.05, 0.30, min_h, span_h);
+        let box_w = bar_w * 3.0 + (gap as f32) * 2.0;
+        let h1 = eq_bar_height(t, 0.92, 0.00, min_h, span_h)
+            .round()
+            .clamp(min_h, box_h);
+        let h2 = eq_bar_height(t, 0.78, 0.22, min_h, span_h)
+            .round()
+            .clamp(min_h, box_h);
+        let h3 = eq_bar_height(t, 1.06, 0.44, min_h, span_h)
+            .round()
+            .clamp(min_h, box_h);
 
         container(
             row![
-                eq_bar(bar_w, h1, palette),
-                eq_bar(bar_w, h2, palette),
-                eq_bar(bar_w, h3, palette)
+                eq_bar_slot(bar_w, h1, box_h, palette),
+                eq_bar_slot(bar_w, h2, box_h, palette),
+                eq_bar_slot(bar_w, h3, box_h, palette)
             ]
             .spacing(gap)
             .align_y(Alignment::End),
         )
+        .width(Length::Fixed(box_w))
         .height(Length::Fixed(box_h))
         .align_y(Vertical::Bottom)
         .into()
     }
+}
+
+fn eq_animation_subscription() -> Subscription<Message> {
+    Subscription::run(|| {
+        cosmic::iced::stream::channel(
+            4,
+            move |mut output: mpsc::Sender<Message>| async move {
+                let mut ticker = tokio::time::interval(Duration::from_millis(66));
+                ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                loop {
+                    ticker.tick().await;
+                    if output.send(Message::EqTick).await.is_err() {
+                        break;
+                    }
+                }
+            },
+        )
+    })
 }
 
 fn clock_tab_button<'a>(label: &'a str, tab: ClockTab, active: bool) -> Element<'a, Message> {
@@ -1552,21 +1601,39 @@ fn preset_button<'a>(label: &'a str, secs: u64, active: bool) -> Element<'a, Mes
         .into()
 }
 
-fn eq_bar(width: f32, height: f32, palette: crate::config::ThemePalette) -> Element<'static, Message> {
-    container(
+fn eq_bar_slot(
+    width: f32,
+    height: f32,
+    box_h: f32,
+    palette: crate::config::ThemePalette,
+) -> Element<'static, Message> {
+    let clamped_h = height.clamp(2.0, box_h);
+    let top_gap = (box_h - clamped_h).max(0.0);
+    let bar = container(
         Space::new()
             .width(Length::Fixed(width))
-            .height(Length::Fixed(height)),
+            .height(Length::Fixed(clamped_h)),
     )
     .width(Length::Fixed(width))
-    .height(Length::Fixed(height))
-    .class(style::eq_bar_class(palette))
+    .height(Length::Fixed(clamped_h))
+    .class(style::eq_bar_class(palette));
+
+    column![
+        Space::new()
+            .width(Length::Fixed(width))
+            .height(Length::Fixed(top_gap)),
+        bar
+    ]
+    .width(Length::Fixed(width))
+    .height(Length::Fixed(box_h))
     .into()
 }
 
 fn eq_bar_height(t: f32, period_secs: f32, delay_secs: f32, min_h: f32, span_h: f32) -> f32 {
     let angle = ((t + delay_secs) / period_secs) * std::f32::consts::TAU;
-    let wave = 0.5 - 0.5 * angle.cos();
+    let primary = 0.5 - 0.5 * angle.cos();
+    let harmonic = 0.5 - 0.5 * (angle * 1.5 + 0.7).cos();
+    let wave = (primary * 0.75 + harmonic * 0.25).clamp(0.0, 1.0);
     min_h + wave * span_h
 }
 
@@ -1577,5 +1644,181 @@ fn truncate_label(input: &str, max_chars: usize) -> String {
         format!("{}...", collected.trim_end())
     } else {
         collected
+    }
+}
+
+async fn send_desktop_notification(
+    summary: String,
+    body: String,
+    category: &'static str,
+    icon_name: &'static str,
+) {
+    let sent_via_dbus = match zbus::Connection::session().await {
+        Ok(conn) => {
+            let mut hints: HashMap<&str, Value<'_>> = HashMap::new();
+            hints.insert("desktop-entry", Value::from("com.system76.CosmicAppletIsland"));
+            hints.insert("category", Value::from(category));
+            hints.insert("urgency", Value::from(2u8));
+            hints.insert("suppress-sound", Value::from(false));
+            hints.insert(
+                "sound-name",
+                Value::from(if category == "alarm" {
+                    "alarm-clock-elapsed"
+                } else {
+                    "complete"
+                }),
+            );
+            conn.call_method(
+                Some("org.freedesktop.Notifications"),
+                "/org/freedesktop/Notifications",
+                Some("org.freedesktop.Notifications"),
+                "Notify",
+                &(
+                    "COSMIC Dynamic Island",
+                    0u32,
+                    icon_name,
+                    summary.as_str(),
+                    body.as_str(),
+                    Vec::<&str>::new(),
+                    hints,
+                    -1i32,
+                ),
+            )
+            .await
+            .is_ok()
+        }
+        Err(_) => false,
+    };
+
+    if !sent_via_dbus {
+        let _ = tokio::process::Command::new("notify-send")
+            .args([
+                "-a",
+                "COSMIC Dynamic Island",
+                "-u",
+                "critical",
+                "-i",
+                icon_name,
+                "-c",
+                category,
+                &summary,
+                &body,
+            ])
+            .output()
+            .await;
+    }
+
+    play_notification_ting().await;
+}
+
+fn build_ting_wav_bytes() -> Vec<u8> {
+    let sample_rate: u32 = 44_100;
+    let total_samples: usize = 220_500;
+    let data_bytes: u32 = (total_samples * 2) as u32;
+    let riff_size: u32 = 36 + data_bytes;
+    let mut wav = Vec::with_capacity(44 + data_bytes as usize);
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&riff_size.to_le_bytes());
+    wav.extend_from_slice(b"WAVE");
+    wav.extend_from_slice(b"fmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&sample_rate.to_le_bytes());
+    wav.extend_from_slice(&(sample_rate * 2).to_le_bytes());
+    wav.extend_from_slice(&2u16.to_le_bytes());
+    wav.extend_from_slice(&16u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&data_bytes.to_le_bytes());
+
+    let tau = std::f32::consts::TAU;
+    let strike_offsets = [0.0_f32, 1.0_f32, 2.0_f32, 3.0_f32, 4.0_f32];
+    for i in 0..total_samples {
+        let t = i as f32 / sample_rate as f32;
+        let mut mixed = 0.0_f32;
+        for &offset in &strike_offsets {
+            if t < offset {
+                continue;
+            }
+            let st = t - offset;
+            if st > 1.35 {
+                continue;
+            }
+            let attack = (st / 0.004).min(1.0);
+            let p1 = (tau * 1567.98_f32 * st).sin() * (-st * 4.4_f32).exp() * 0.50 * attack;
+            let p2 = (tau * 3135.96_f32 * st).sin() * (-st * 7.5_f32).exp() * 0.25 * attack;
+            let p3 = (tau * 4327.0_f32 * st).sin() * (-st * 12.0_f32).exp() * 0.14 * attack;
+            let p4 = if st > 0.085 {
+                let dt = st - 0.085;
+                let sh_attack = (dt / 0.004).min(1.0);
+                (tau * 2093.0_f32 * dt).sin() * (-dt * 4.8_f32).exp() * 0.30 * sh_attack
+            } else {
+                0.0
+            };
+            mixed += p1 + p2 + p3 + p4;
+        }
+        let pcm = (mixed.clamp(-0.98, 0.98) * i16::MAX as f32) as i16;
+        wav.extend_from_slice(&pcm.to_le_bytes());
+    }
+    wav
+}
+
+async fn play_notification_ting() {
+    let wav_path = std::env::temp_dir().join("cosmic_applet_island_ting_v2.wav");
+    let wav_bytes = build_ting_wav_bytes();
+    let needs_write = std::fs::metadata(&wav_path)
+        .map(|meta| meta.len() != wav_bytes.len() as u64)
+        .unwrap_or(true);
+    if !needs_write || std::fs::write(&wav_path, &wav_bytes).is_ok() {
+        let path_str = wav_path.to_string_lossy().into_owned();
+        for player in ["pw-play", "paplay", "aplay"] {
+            if let Ok(status) = tokio::process::Command::new(player)
+                .arg(&path_str)
+                .status()
+                .await
+            {
+                if status.success() {
+                    return;
+                }
+            }
+        }
+        if let Ok(status) = tokio::process::Command::new("ffplay")
+            .args(["-nodisp", "-autoexit", "-loglevel", "quiet", &path_str])
+            .status()
+            .await
+        {
+            if status.success() {
+                return;
+            }
+        }
+        if let Ok(status) = tokio::process::Command::new("mpv")
+            .args(["--no-video", "--really-quiet", &path_str])
+            .status()
+            .await
+        {
+            if status.success() {
+                return;
+            }
+        }
+    }
+
+    for _ in 0..5 {
+        let mut played = false;
+        for sound_id in ["complete", "bell", "message-new-instant"] {
+            if let Ok(status) = tokio::process::Command::new("canberra-gtk-play")
+                .args(["-i", sound_id, "-d", "COSMIC Dynamic Island Ting"])
+                .status()
+                .await
+            {
+                if status.success() {
+                    played = true;
+                    break;
+                }
+            }
+        }
+        if !played {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(850)).await;
     }
 }

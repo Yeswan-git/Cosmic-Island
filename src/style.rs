@@ -163,12 +163,55 @@ pub fn indicator_chip_class(palette: ThemePalette) -> theme::Container<'static> 
     })
 }
 
+fn linearize_srgb(channel: f32) -> f32 {
+    if channel <= 0.03928 {
+        channel / 12.92
+    } else {
+        ((channel + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn relative_luminance(c: Color) -> f32 {
+    0.2126 * linearize_srgb(c.r) + 0.7152 * linearize_srgb(c.g) + 0.0722 * linearize_srgb(c.b)
+}
+
+fn contrast_ratio(a: Color, b: Color) -> f32 {
+    let l1 = relative_luminance(a);
+    let l2 = relative_luminance(b);
+    let lighter = l1.max(l2);
+    let darker = l1.min(l2);
+    (lighter + 0.05) / (darker + 0.05)
+}
+
+pub fn resolve_eq_bar_color(accent: Color, bg: Color, fg: Color) -> Color {
+    let effective_bg = Color::from_rgb(
+        bg.r * 0.82 + accent.r * 0.18,
+        bg.g * 0.82 + accent.g * 0.18,
+        bg.b * 0.82 + accent.b * 0.18,
+    );
+    if contrast_ratio(accent, effective_bg) >= 2.6 {
+        return Color::from_rgb(accent.r, accent.g, accent.b);
+    }
+    if contrast_ratio(fg, effective_bg) >= 2.6 {
+        return Color::from_rgb(fg.r, fg.g, fg.b);
+    }
+    if relative_luminance(effective_bg) < 0.45 {
+        Color::from_rgb(0.97, 0.98, 0.99)
+    } else {
+        Color::from_rgb(0.06, 0.09, 0.16)
+    }
+}
+
 pub fn eq_bar_class(palette: ThemePalette) -> theme::Container<'static> {
-    theme::Container::custom(move |_theme: &Theme| {
+    theme::Container::custom(move |theme: &Theme| {
         let color = if palette.use_custom {
-            palette.accent
+            resolve_eq_bar_color(palette.accent, palette.background, palette.foreground)
         } else {
-            Color::from_rgb(0.49, 0.83, 0.99)
+            let cosmic = theme.cosmic();
+            let acc = cosmic.accent_color();
+            let accent = Color::from_rgb(acc.red, acc.green, acc.blue);
+            let bg = Color::from_rgb(0.08, 0.09, 0.12);
+            resolve_eq_bar_color(accent, bg, Color::WHITE)
         };
         container::Style {
             text_color: None,
